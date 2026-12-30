@@ -11,7 +11,7 @@ import time
 from typing import List, Dict, Any, Optional, Callable
 from PySide6.QtCore import QObject, Signal, QMutex, QMutexLocker, QSemaphore, QRunnable, QEventLoop, QTimer
 
-from api.client import ElevenLabsSTTClient
+from api.client import ElevenLabsSTTClient, resolve_api_key
 
 
 class ChunkProcessorSignals(QObject):
@@ -55,7 +55,10 @@ class ChunkProcessorTask(QRunnable):
                 self.parent_processor.processing_chunks.add(self.chunk_index)
 
             # 创建API客户端
-            client = ElevenLabsSTTClient(ffmpeg_available=self.ffmpeg_available)
+            client = ElevenLabsSTTClient(ffmpeg_available=self.ffmpeg_available,
+                                         api_key=self.parent_processor.api_key)
+            if not resolve_api_key(self.parent_processor.api_key):
+                raise Exception("未设置 ElevenLabs API Key，请点击界面上的「API 设置」填写。")
 
             # 重试机制
             last_error = None
@@ -93,6 +96,9 @@ class ChunkProcessorTask(QRunnable):
 
                 except Exception as e:
                     last_error = e
+                    # 认证/Key 类错误重试也不会成功，直接失败，避免长时间无意义等待
+                    if "认证失败" in str(e) or "API Key" in str(e):
+                        break
                     if attempt < self.max_retries - 1:
                         wait_time = 2 ** attempt  # 指数退避
                         time.sleep(wait_time)
@@ -172,10 +178,11 @@ class AsyncChunkProcessor(QObject):
     processing_failed = Signal(str)  # error_message
     progress_updated = Signal(int, int, int)  # chunk_index, bytes_sent, total_bytes
 
-    def __init__(self, max_concurrent_chunks: int = 3, max_retries: int = 3):
+    def __init__(self, max_concurrent_chunks: int = 3, max_retries: int = 3, api_key: str = ""):
         super().__init__()
         self.max_concurrent_chunks = max_concurrent_chunks
         self.max_retries = max_retries
+        self.api_key = api_key
 
         # 状态管理
         self.completed_chunks: Dict[int, dict] = {}

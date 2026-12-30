@@ -18,6 +18,11 @@ Scribe2SRT 是一款专业的音视频转字幕工具。通过集成 ElevenLabs 
 1. 前往 [Releases 页面](https://github.com/cylind/scribe2srt/releases) 下载最新版本
 2. 解压后直接运行程序
 3. **推荐安装 FFmpeg**：用于视频文件处理，提升兼容性和处理效率
+4. **配置 ElevenLabs API Key**（必须）：点击程序里的「API 设置」按钮，填入你的 API Key
+   - 获取地址：https://elevenlabs.io/app/settings/api-keys
+   - 也可以设置环境变量 `ELEVENLABS_API_KEY`（界面里填写的 Key 优先）
+   - ElevenLabs 已关闭匿名转录接口，不填 Key 会报 `401 Client Error: Unauthorized`
+   - Key 以明文保存在程序目录的 `settings.json` 里，请勿上传或分享该文件
 
 <details>
 <summary>从源码运行（点击展开）</summary>
