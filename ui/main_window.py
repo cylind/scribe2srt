@@ -25,9 +25,11 @@ from core.config import (
 from core.worker import Worker
 from core.ffmpeg_utils import is_ffmpeg_available, extract_audio, get_media_info
 from core.srt_processor import create_srt_from_json
+from api.client import resolve_api_key
 from .widgets import CustomCheckBox
 from .settings_dialog import SettingsDialog
 from .async_settings_dialog import AsyncSettingsDialog
+from .api_settings_dialog import ApiSettingsDialog
 from .segmented_progress_bar import SegmentedProgressBar
 
 
@@ -109,6 +111,7 @@ class MainWindow(QMainWindow):
         self.audio_events_checkbox = CustomCheckBox("识别声音事件")
         self.audio_events_checkbox.setChecked(False)
 
+        self.api_settings_button = QPushButton("API 设置")
         self.async_settings_button = QPushButton("并发处理设置")
         self.settings_button = QPushButton("字幕设置")
 
@@ -117,6 +120,7 @@ class MainWindow(QMainWindow):
         options_layout.addSpacing(20)
         options_layout.addWidget(self.audio_events_checkbox)
         options_layout.addStretch(1)
+        options_layout.addWidget(self.api_settings_button)
         options_layout.addWidget(self.async_settings_button)
         options_layout.addWidget(self.settings_button)
         main_layout.addLayout(options_layout)
@@ -161,6 +165,7 @@ class MainWindow(QMainWindow):
         self.cancel_button.clicked.connect(self.cancel_process)
         self.async_settings_button.clicked.connect(self.open_async_settings_dialog)
         self.settings_button.clicked.connect(self.open_settings_dialog)
+        self.api_settings_button.clicked.connect(self.open_api_settings_dialog)
 
     def _apply_dark_mode_title_bar(self):
         """(仅Windows) 尝试设置窗口标题栏为暗色模式。"""
@@ -213,6 +218,9 @@ class MainWindow(QMainWindow):
             "max_concurrent_chunks": 3,
             "max_retries": 3,
             "api_rate_limit_per_minute": 30,
+
+            # ElevenLabs API Key（也可通过环境变量 ELEVENLABS_API_KEY 提供）
+            "elevenlabs_api_key": "",
         }
 
         if os.path.exists(SETTINGS_FILE):
@@ -262,6 +270,14 @@ class MainWindow(QMainWindow):
 
             self.save_settings()
             self.log_area.append("并发处理设置已更新。")
+
+    def open_api_settings_dialog(self):
+        """打开 API Key 设置对话框并处理结果。"""
+        dialog = ApiSettingsDialog(self.settings.get("elevenlabs_api_key", ""), self)
+        if dialog.exec():
+            self.settings["elevenlabs_api_key"] = dialog.get_api_key()
+            self.save_settings()
+            self.log_area.append("API 设置已更新。")
 
     # --- 文件处理与UI状态 ---
     def set_files(self, file_paths: Optional[List[str]]):
@@ -325,6 +341,20 @@ class MainWindow(QMainWindow):
         if not self.selected_file_paths:
             QMessageBox.warning(self, "警告", "请先选择至少一个文件！")
             return
+
+        # 转录前检查 API Key：未设置时 ElevenLabs 必然返回 401
+        needs_transcription = any(
+            os.path.splitext(p)[1].lower() != ".json" for p in self.selected_file_paths
+        )
+        if needs_transcription and not resolve_api_key(self.settings.get("elevenlabs_api_key", "")):
+            QMessageBox.warning(
+                self, "缺少 API Key",
+                "尚未设置 ElevenLabs API Key，无法进行转录。\n"
+                "请点击「API 设置」填写（获取地址：https://elevenlabs.io/app/settings/api-keys ）。"
+            )
+            self.open_api_settings_dialog()
+            if not resolve_api_key(self.settings.get("elevenlabs_api_key", "")):
+                return
 
         self.batch_queue = list(self.selected_file_paths)
         self.batch_mode = len(self.batch_queue) > 1
@@ -602,7 +632,8 @@ class MainWindow(QMainWindow):
             enable_async_processing=self.settings.get("enable_async_processing", True),
             max_concurrent_chunks=self.settings.get("max_concurrent_chunks", 3),
             max_retries=self.settings.get("max_retries", 3),
-            api_rate_limit_per_minute=self.settings.get("api_rate_limit_per_minute", 30)
+            api_rate_limit_per_minute=self.settings.get("api_rate_limit_per_minute", 30),
+            api_key=self.settings.get("elevenlabs_api_key", "")
         )
         self.worker.moveToThread(self.thread)
 

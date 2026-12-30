@@ -32,7 +32,7 @@ class Worker(QObject):
                  original_file_path: Optional[str] = None, ffmpeg_available: bool = False,
                  restore_state: Optional[Dict[str, Any]] = None, subtitle_settings: Optional[Dict] = None,
                  enable_async_processing: bool = True, max_concurrent_chunks: int = 3,
-                 max_retries: int = 3, api_rate_limit_per_minute: int = 30):
+                 max_retries: int = 3, api_rate_limit_per_minute: int = 30, api_key: str = ""):
         super().__init__()
         self.file_path = file_path
         self.original_file_path = original_file_path if original_file_path else file_path
@@ -43,9 +43,11 @@ class Worker(QObject):
         self.ffmpeg_available = ffmpeg_available
         self.restore_state = restore_state
         self.subtitle_settings = subtitle_settings
+        self.api_key = api_key
         
         self.uploader = None
-        self.client = ElevenLabsSTTClient(signals_forwarder=self, ffmpeg_available=self.ffmpeg_available)
+        self.client = ElevenLabsSTTClient(signals_forwarder=self, ffmpeg_available=self.ffmpeg_available,
+                                          api_key=self.api_key)
 
         # 异步片段处理器
         self.async_processor = None
@@ -266,7 +268,8 @@ class Worker(QObject):
         # 创建异步处理器
         self.async_processor = AsyncChunkProcessor(
             max_concurrent_chunks=self.max_concurrent_chunks,
-            max_retries=self.max_retries
+            max_retries=self.max_retries,
+            api_key=self.api_key
         )
         # 设置API速率限制
         self.async_processor.max_requests_per_minute = self.api_rate_limit_per_minute
@@ -336,7 +339,8 @@ class Worker(QObject):
         # 创建异步处理器
         self.async_processor = AsyncChunkProcessor(
             max_concurrent_chunks=self.max_concurrent_chunks,
-            max_retries=self.max_retries
+            max_retries=self.max_retries,
+            api_key=self.api_key
         )
         # 设置API速率限制
         self.async_processor.max_requests_per_minute = self.api_rate_limit_per_minute

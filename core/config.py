@@ -93,6 +93,13 @@ QComboBox {
     min-width: 6em;
     background-color: #3C3C3C;
 }
+QLineEdit {
+    border: 1px solid #888;
+    border-radius: 4px;
+    padding: 5px;
+    background-color: #3C3C3C;
+    color: #F0F0F0;
+}
 QComboBox:hover {
     background-color: #454545;
 }
